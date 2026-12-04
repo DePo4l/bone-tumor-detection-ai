@@ -61,3 +61,26 @@ def test_train_model_returns_best_pt(tmp_path: Path, monkeypatch: pytest.MonkeyP
     assert captured["weights"] == "yolo11s.pt"
     assert captured["kwargs"] == {"epochs": 2, "batch": 8}
     assert best_pt == tmp_path / "runs" / "weights" / "best.pt"
+
+
+def test_build_train_kwargs_finetune_overrides(tmp_path: Path):
+    yaml_path = tmp_path / "data.yaml"
+    yaml_path.write_text("path: .\n", encoding="utf-8")
+    cfg = build_train_kwargs(
+        yaml_path,
+        epochs=30,
+        batch=8,
+        workers=0,
+        name="bone_cancer_ft",
+        scale=0.6,
+        lr0=0.002,
+        cos_lr=True,
+        cache="disk",
+        device="cpu",
+    )
+    assert cfg["epochs"] == 30
+    assert cfg["name"] == "bone_cancer_ft"
+    assert cfg["scale"] == 0.6
+    assert cfg["lr0"] == 0.002
+    assert cfg["cos_lr"] is True
+    assert cfg["cache"] == "disk"

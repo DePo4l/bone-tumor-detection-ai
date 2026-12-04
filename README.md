@@ -40,8 +40,11 @@ uv sync
 # 2. Siapkan dataset BTXRD ke format YOLO
 uv run python -m src.prepare_data --btxrd-dir ..\Photo\BTXRD\BTXRD --output-dir data\yolo_btxrd
 
-# 3. Latih model YOLO11s
+# 3. Latih model YOLO11s (untuk RAM 8 GB gunakan --batch 8 --workers 0 --cache disk)
 uv run python -m src.train --data data\yolo_btxrd\data.yaml
+
+# 3b. (Opsional) Fine-tuning lanjutan 30 epoch dengan augmentasi scale/zoom lebih kuat (v1.1)
+uv run python -m src.train --weights runs\detect\bone_cancer\weights\best.pt --name bone_cancer_ft --epochs 30 --patience 12 --batch 8 --workers 0 --scale 0.6 --lr0 0.002 --cos-lr --cache disk
 
 # 4. Evaluasi model & kalibrasi threshold optimal
 uv run python -m src.evaluate --weights runs\detect\bone_cancer\weights\best.pt --dataset-dir data\yolo_btxrd --output-dir runs\eval
@@ -55,38 +58,38 @@ uv run pytest -v
 
 Untuk menambahkan evaluasi eksternal Roboflow pada langkah ke-4, sertakan argumen `--roboflow-test <path_ke_folder_test>`.
 
-## Ringkasan Hasil Evaluasi
+## Ringkasan Hasil Evaluasi (v1.1 Fine-Tuned)
 
-Hasil terekam di `runs/eval/metrics.json` menggunakan bobot `runs/detect/bone_cancer/weights/best.pt` dan confidence threshold optimal `0.10` (dikalibrasi pada split validasi 561 citra dengan target `malignant recall >= 0.80`; tercapai `0.8431` pada validasi):
+Hasil terekam di `runs/eval/metrics.json` menggunakan bobot `runs/detect/bone_cancer/weights/best.pt` (60 epoch baseline + 30 epoch fine-tuning `scale=0.6`, `cos_lr=True`) dan confidence threshold optimal `0.15` (dikalibrasi pada split validasi 561 citra):
 
 ### 1. BTXRD Test — Deteksi Objek
 
 | Metrik | Nilai |
 | --- | --- |
-| mAP@50 | 0.5354 (53.5%) |
-| mAP@50-95 | 0.2550 (25.5%) |
-| Box Precision | 0.6185 (61.8%) |
-| Box Recall | 0.5025 (50.3%) |
+| mAP@50 | 0.5254 (52.5%) |
+| mAP@50-95 | 0.2528 (25.3%) |
+| Box Precision | 0.6036 (60.4%) |
+| Box Recall | 0.5055 (50.6%) |
 
 ### 2. BTXRD Test — Klasifikasi Triase 3-Kelas (563 Citra)
 
-- **Accuracy:** `0.7833` (78.3%)
-- **Macro-F1:** `0.7435` (74.3%)
+- **Accuracy:** `0.8259` (82.6%, naik +4.3% dari v1.0)
+- **Macro-F1:** `0.7854` (78.5%, naik +4.2% dari v1.0)
 
 | Kelas | Precision | Recall | F1-Score | Support |
 | --- | --- | --- | --- | --- |
-| `normal` | 0.8157 | 0.8475 | 0.8313 | 282 |
-| `benign` | 0.7905 | 0.7249 | 0.7563 | 229 |
-| `malignant` | 0.6000 | 0.6923 | 0.6429 | 52 |
+| `normal` | 0.8129 | 0.9397 | 0.8717 | 282 |
+| `benign` | 0.8777 | 0.7205 | 0.7914 | 229 |
+| `malignant` | 0.7143 | 0.6731 | 0.6931 | 52 |
 
 ### 3. Uji Eksternal Roboflow — Klasifikasi 2-Kelas (872 Citra)
 
-- **Accuracy:** `0.7041` (70.4%)
-- **Macro-F1:** `0.7031` (70.3%)
+- **Accuracy:** `0.7878` (78.8%, naik +8.4% dari v1.0)
+- **Macro-F1:** `0.7826` (78.3%, naik +8.0% dari v1.0)
 
 | Kelas | Precision | Recall | F1-Score | Support |
 | --- | --- | --- | --- | --- |
-| `normal` | 0.7638 | 0.6824 | 0.7208 | 488 |
-| `cancer` | 0.6445 | 0.7318 | 0.6854 | 384 |
+| `normal` | 0.7919 | 0.8422 | 0.8163 | 488 |
+| `cancer` | 0.7819 | 0.7188 | 0.7490 | 384 |
 
 Plot matriks konfusi tersimpan di `runs/eval/confusion_matrix_btxrd.png` dan `runs/eval/confusion_matrix_roboflow.png`.
