@@ -86,7 +86,7 @@ def _make_fake_model(pred_by_size: dict[tuple[int, int], list[tuple[int, float]]
         def __init__(self):
             self.val_calls = []
 
-        def predict(self, source, conf, iou, verbose):
+        def predict(self, source, conf, iou, agnostic_nms=True, verbose=False):
             raw = pred_by_size.get(source.size, [])
             filtered = [(c, s) for c, s in raw if s >= conf]
             return [FakeResult(filtered)]

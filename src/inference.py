@@ -117,10 +117,13 @@ def predict_image(
     image: Image.Image | Path | str | bytes,
     conf: float = 0.25,
     iou: float = 0.45,
+    agnostic_nms: bool = True,
 ) -> PredictionResult:
     """Run YOLO inference on an image and return triaged image status plus detections."""
     rgb_image = open_rgb_image(image)
-    results = model.predict(source=rgb_image, conf=conf, iou=iou, verbose=False)
+    results = model.predict(
+        source=rgb_image, conf=conf, iou=iou, agnostic_nms=agnostic_nms, verbose=False
+    )
 
     detections: list[Detection] = []
     if results and results[0].boxes is not None:
@@ -145,19 +148,22 @@ def predict_image(
 
 
 def draw_detections(image: Image.Image, detections: list[Detection]) -> Image.Image:
-    """Draw 3px bounding boxes and label banners onto a fresh RGB copy of image."""
+    """Draw resolution-scaled bounding boxes and label banners onto a fresh RGB copy."""
     canvas = image.copy() if image.mode == "RGB" else image.convert("RGB")
     if not detections:
         return canvas
 
     draw = ImageDraw.Draw(canvas)
-    font = ImageFont.load_default()
-    pad_x, pad_y = 4, 3
+    short_side = min(canvas.width, canvas.height)
+    stroke = max(3, round(short_side / 250))
+    font_size = max(14, round(short_side / 36))
+    font = ImageFont.load_default(size=font_size)
+    pad_x, pad_y = max(6, font_size // 3), max(4, font_size // 5)
 
     for det in detections:
         color = CLASS_COLORS.get(det.class_name, "#FB8C00")
         x1, y1, x2, y2 = det.bbox
-        draw.rectangle([x1, y1, x2, y2], outline=color, width=3)
+        draw.rectangle([x1, y1, x2, y2], outline=color, width=stroke)
 
         label = f"{det.class_name.title()} {det.confidence:.0%}"
         left, top, right, bottom = draw.textbbox((0, 0), label, font=font)

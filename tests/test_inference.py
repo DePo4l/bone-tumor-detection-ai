@@ -81,8 +81,9 @@ def test_predict_image_parses_ultralytics_like_result():
         boxes = FakeBoxes()
 
     class FakeModel:
-        def predict(self, source, conf, iou, verbose):
+        def predict(self, source, conf, iou, agnostic_nms, verbose):
             assert isinstance(source, Image.Image) and source.mode == "RGB"
+            assert agnostic_nms is True
             return [FakeResult()]
 
     buf = BytesIO()
@@ -116,7 +117,8 @@ def test_predict_image_handles_empty_detections_and_defaults():
         boxes = None
 
     class FakeModel:
-        def predict(self, source, conf, iou, verbose):
+        def predict(self, source, conf, iou, agnostic_nms, verbose):
+            assert agnostic_nms is True
             return [FakeResult()]
 
     res = predict_image(FakeModel(), Image.new("RGB", (32, 32)))
