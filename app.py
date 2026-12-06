@@ -181,21 +181,54 @@ def render_app() -> None:
     image_source, source_label = _select_image_source()
 
     with st.expander("Pengaturan & Info Model", expanded=False):
+        st.markdown("**1. Confidence Threshold (Batas Keyakinan Deteksi)**")
         conf_threshold = st.slider(
             "Confidence Threshold",
             min_value=0.05,
             max_value=0.95,
             value=min(0.95, max(0.05, default_threshold)),
             step=0.05,
+            help="Ambang minimal skor keyakinan AI untuk menampilkan kotak deteksi.",
         )
+        st.markdown(
+            f"""
+- **Fungsi:** Menentukan seberapa yakin AI sebelum menandai suatu area tulang sebagai tumor.
+- **Geser ke kiri (lebih rendah, misal `0.10–0.15`):** AI lebih **sensitif** — memperkecil risiko tumor/kanker terlewat (cocok untuk skrining awal), namun bisa memunculkan deteksi ragu-ragu (*false positive*).
+- **Geser ke kanan (lebih tinggi, misal `0.30–0.50`):** AI lebih **ketat** — hanya menampilkan temuan yang sangat yakin dan menekan alarm palsu pada tulang sehat, namun lesi yang samar berisiko tidak terdeteksi.
+- **Nilai bawaan (`{default_threshold:.2f}`):** Dipilih otomatis dari hasil kalibrasi terbaik pada data validasi BTXRD.
+            """.strip()
+        )
+
+        st.divider()
+        st.markdown("**2. Tentang Model & Cara Kerja Triase**")
+        st.markdown(
+            """
+- **Arsitektur:** **YOLO11s** (deteksi objek) yang dilatih pada dataset klinis **BTXRD** (3.746 citra X-ray tulang).
+- **Aturan Prioritas Klinis (`Malignant > Benign > Normal`):** Jika pada satu X-ray terdeteksi minimal 1 lesi ganas (**Merah**), status akhir langsung **Malignant**; jika hanya lesi jinak (**Oranye**), status **Benign**; jika tidak ada deteksi di atas threshold, status **Normal**.
+- **Class-Agnostic NMS:** Mencegah munculnya dua kotak kelas berbeda yang saling menumpuk pada satu lokasi tumor yang sama.
+            """.strip()
+        )
+
         if metrics:
             cls = metrics.get("btxrd_classification") or {}
             det = metrics.get("btxrd_detection") or {}
-            st.caption(
-                f"BTXRD Test — Akurasi 3-Kelas: **{cls.get('accuracy', 0.0):.1%}** | "
-                f"Macro-F1: **{cls.get('macro_f1', 0.0):.1%}** | "
-                f"mAP@50: **{det.get('map50', 0.0):.1%}**"
+            ext = metrics.get("roboflow_external") or {}
+            mal = (cls.get("per_class") or {}).get("malignant") or {}
+
+            st.divider()
+            st.markdown("**3. Performa Evaluasi & Arti Setiap Metrik**")
+            st.markdown(
+                f"""
+- **Akurasi 3-Kelas BTXRD (`{cls.get('accuracy', 0.0):.1%}`):** Persentase citra uji yang status akhirnya (*Normal / Jinak / Ganas*) ditebak tepat oleh AI.
+- **Macro-F1 (`{cls.get('macro_f1', 0.0):.1%}`):** Rata-rata keseimbangan *Precision* & *Recall* secara adil di ketiga kelas — penting karena jumlah kasus kanker ganas lebih sedikit daripada jinak/normal.
+- **Malignant Recall / Sensitivitas Ganas (`{mal.get('recall', 0.0):.1%}`):** Persentase kasus kanker ganas asli yang berhasil tertangkap AI (semakin tinggi, semakin kecil risiko kanker terlewat).
+- **mAP@50 (`{det.get('map50', 0.0):.1%}`):** Tingkat ketepatan **posisi kotak lokasi tumor** dibanding anotasi radiolog pada tumpang-tindih (IoU) minimal 50%.
+                """.strip()
             )
+            if ext:
+                st.markdown(
+                    f"- **Uji Eksternal Roboflow (`{ext.get('accuracy', 0.0):.1%}`):** Akurasi pada 872 citra X-ray dari sumber berbeda (tidak pernah dipakai training) untuk menguji daya generalisasi model."
+                )
 
     if image_source is None:
         return
