@@ -75,3 +75,13 @@ def test_format_detections_table_and_list_samples(tmp_path: Path):
     samples = list_sample_images(tmp_path, limit=3)
     assert len(samples) == 3
     assert [p.name for p in samples] == ["img_0.jpeg", "img_1.jpeg", "img_2.jpeg"]
+
+
+def test_app_renders_minimal_ui_without_exceptions():
+    from streamlit.testing.v1 import AppTest
+
+    app_path = Path(__file__).resolve().parent.parent / "app.py"
+    at = AppTest.from_file(app_path, default_timeout=15).run()
+    assert not at.exception
+    assert len(at.title) == 1
+    assert at.title[0].value == "Deteksi Tumor Tulang"
