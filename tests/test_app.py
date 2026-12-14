@@ -5,6 +5,7 @@ import pytest
 
 from app import (
     format_detections_table,
+    format_per_class_table,
     list_sample_images,
     load_default_threshold,
     load_eval_metrics,
@@ -75,6 +76,23 @@ def test_format_detections_table_and_list_samples(tmp_path: Path):
     samples = list_sample_images(tmp_path, limit=3)
     assert len(samples) == 3
     assert [p.name for p in samples] == ["img_0.jpeg", "img_1.jpeg", "img_2.jpeg"]
+
+
+def test_format_per_class_table_handles_valid_and_missing():
+    assert format_per_class_table(None) == []
+    sample = {
+        "btxrd_classification": {
+            "per_class": {
+                "normal": {"precision": 0.813, "recall": 0.94, "f1": 0.872, "support": 282},
+                "malignant": {"precision": 0.773, "recall": 0.654, "f1": 0.708, "support": 52},
+            }
+        }
+    }
+    rows = format_per_class_table(sample)
+    assert len(rows) == 2
+    assert rows[0]["Kelas"] == "Normal (Tulang Sehat)"
+    assert rows[0]["Recall"] == "94.0%"
+    assert rows[1]["Jumlah Uji"] == 52
 
 
 def test_app_renders_minimal_ui_without_exceptions():
